@@ -1,0 +1,57 @@
+[package]
+name = "novas3"
+version = "3.0.0"
+description = "NovaS3 v3 — Modern Rust + Tauri v2 + DuckDB S3 & Data Lake Workstation"
+authors = ["NovaCloud Labs"]
+edition = "2021"
+
+[lib]
+name = "novas3_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-shell = "2"
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.12", default-features = false, features = ["native-tls", "stream", "json", "http2"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+quick-xml = "0.37"
+rusqlite = { version = "0.32", features = ["bundled"] }
+aes-gcm = "0.10"
+aes = "0.8"
+cbc = "0.1"
+argon2 = "0.5"
+pbkdf2 = "0.12"
+sha2 = "0.10"
+hmac = "0.12"
+md-5 = "0.10"
+crc32c = "0.6"
+rand = "0.8"
+hex = "0.4"
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4"] }
+url = "2"
+thiserror = "2"
+anyhow = "1"
+dirs = "5"
+futures-util = "0.3"
+bytes = "1"
+tokio-util = { version = "0.7", features = ["io"] }
+keyring = "3"
+csv = "1"
+parquet = { version = "54", default-features = false, features = ["arrow", "snap", "zstd", "flate2", "lz4"] }
+arrow = { version = "54", default-features = false, features = ["prettyprint"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
