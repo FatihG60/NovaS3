@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --bg-canvas: #0a0b0e;
+    --bg-sidebar: #0f1117;
+    --bg-elevated: #13161f;
+    --bg-control: #161922;
+    --bg-hover: #161923;
+    --bg-selected: #192338;
+    --border-subtle: #1c202b;
+    --border-control: #262b38;
+    --text-primary: #eceef2;
+    --text-secondary: #7a8090;
+    --text-muted: #555b69;
+    --accent-primary: #3b82f6;
+    --accent-hover: #2563eb;
+  }
+
+  * {
+    box-sizing: border-box;
+    border-color: var(--border-subtle);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 12.5px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  input,
+  textarea,
+  select,
+  pre,
+  code {
+    user-select: text;
+  }
+}
+
+.font-mono-num {
+  font-family: "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom slim dark scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1c202b;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #2c3244;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Clean focus outline for interactive controls */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 1px solid #3b82f6;
+  outline-offset: -1px;
+}
