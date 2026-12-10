@@ -46,6 +46,11 @@ Get-Process -Name "NovaS3", "novas3" -ErrorAction SilentlyContinue | ForEach-Obj
 
 Copy-Item -Path $ReleaseExe -Destination $TargetExe -Force
 
+$WebView2Loader = Join-Path (Split-Path -Parent $ReleaseExe) "WebView2Loader.dll"
+if (Test-Path $WebView2Loader) {
+    Copy-Item -Path $WebView2Loader -Destination (Join-Path $InstallDir "WebView2Loader.dll") -Force
+}
+
 $DuckDbResource = Join-Path $ResourcesDir "duckdb.exe"
 if (Test-Path $DuckDbResource) {
     $TargetResources = Join-Path $InstallDir "resources"
