@@ -9,6 +9,8 @@ $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ReleaseExe = Join-Path $RepoRoot "src-tauri\target\release\novas3.exe"
 $ResourcesDir = Join-Path $RepoRoot "src-tauri\resources"
 $TargetExe = Join-Path $InstallDir "NovaS3.exe"
+$SourceIcon = Join-Path $RepoRoot "src-tauri\icons\icon.ico"
+$TargetIcon = Join-Path $InstallDir "NovaS3.ico"
 $UninstallScript = Join-Path $InstallDir "uninstall-local.ps1"
 
 Write-Host "=== NovaS3 v3 Local Windows Installer ===" -ForegroundColor Cyan
@@ -51,6 +53,10 @@ if (Test-Path $WebView2Loader) {
     Copy-Item -Path $WebView2Loader -Destination (Join-Path $InstallDir "WebView2Loader.dll") -Force
 }
 
+if (Test-Path $SourceIcon) {
+    Copy-Item -Path $SourceIcon -Destination $TargetIcon -Force
+}
+
 $DuckDbResource = Join-Path $ResourcesDir "duckdb.exe"
 if (Test-Path $DuckDbResource) {
     $TargetResources = Join-Path $InstallDir "resources"
@@ -66,11 +72,13 @@ $StartMenuShortcut = Join-Path $StartMenuDir "NovaS3.lnk"
 $DesktopDir = [Environment]::GetFolderPath("Desktop")
 $DesktopShortcut = Join-Path $DesktopDir "NovaS3.lnk"
 
+$ShortcutIcon = if (Test-Path $TargetIcon) { "$TargetIcon,0" } else { "$TargetExe,0" }
+
 foreach ($ShortcutPath in @($StartMenuShortcut, $DesktopShortcut)) {
     $Shortcut = $WshShell.CreateShortcut($ShortcutPath)
     $Shortcut.TargetPath = $TargetExe
     $Shortcut.WorkingDirectory = $InstallDir
-    $Shortcut.IconLocation = "$TargetExe,0"
+    $Shortcut.IconLocation = $ShortcutIcon
     $Shortcut.Description = "NovaS3 v3 - Rust + Tauri v2 + DuckDB S3 Workstation"
     $Shortcut.Save()
 }
@@ -96,11 +104,27 @@ Set-ItemProperty -Path $RegPath -Name "DisplayName" -Value "NovaS3 v3"
 Set-ItemProperty -Path $RegPath -Name "DisplayVersion" -Value "3.0.0"
 Set-ItemProperty -Path $RegPath -Name "Publisher" -Value "NovaCloud Labs"
 Set-ItemProperty -Path $RegPath -Name "InstallLocation" -Value $InstallDir
-Set-ItemProperty -Path $RegPath -Name "DisplayIcon" -Value "$TargetExe,0"
+Set-ItemProperty -Path $RegPath -Name "DisplayIcon" -Value $ShortcutIcon
 Set-ItemProperty -Path $RegPath -Name "UninstallString" -Value "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$UninstallScript`""
 Set-ItemProperty -Path $RegPath -Name "EstimatedSize" -Value $FileSizeKb -Type DWord
 Set-ItemProperty -Path $RegPath -Name "NoModify" -Value 1 -Type DWord
 Set-ItemProperty -Path $RegPath -Name "NoRepair" -Value 1 -Type DWord
+
+# Refresh Windows Shell icon associations without restarting Explorer
+try {
+    Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class NovaShellNotify {
+    [DllImport("shell32.dll")]
+    public static extern void SHChangeNotify(uint wEventId, uint uFlags, IntPtr dwItem1, IntPtr dwItem2);
+}
+"@ -ErrorAction SilentlyContinue
+    [NovaShellNotify]::SHChangeNotify(0x08000000, 0x0000, [IntPtr]::Zero, [IntPtr]::Zero)
+}
+catch {
+    Write-Host "Note: SHChangeNotify skipped ($($_.Exception.Message))" -ForegroundColor DarkGray
+}
 
 Write-Host ""
 Write-Host "Installation complete!" -ForegroundColor Green
