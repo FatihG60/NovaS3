@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { BarChart3, X } from "lucide-react";
 import { useNovaStore } from "../store/useNovaStore";
 import { formatBytes } from "./format";
@@ -8,6 +9,18 @@ export function AnalyticsModal() {
   const isLoading = useNovaStore((s) => s.isLoadingAnalytics);
   const closeAnalyticsModal = useNovaStore((s) => s.closeAnalyticsModal);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        closeAnalyticsModal();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, closeAnalyticsModal]);
+
   if (!open) return null;
 
   const totalMonthlyCost =
@@ -15,27 +28,28 @@ export function AnalyticsModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4"
       onClick={closeAnalyticsModal}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[660px] rounded-[8px] bg-[#0F1117] border border-[#262B38] shadow-2xl overflow-hidden"
+        className="w-full max-w-[660px] rounded-[8px] bg-[#0E1016] border border-[#2A3142] shadow-2xl overflow-hidden animate-modal-in"
       >
-        <div className="h-10 px-4 border-b border-[#1C202B] bg-[#0A0B0E] flex items-center justify-between">
-          <div className="flex items-center gap-2 text-[13px] font-medium text-[#ECEEF2]">
+        <div className="h-10 px-4 border-b border-[#1D2230] bg-[#0A0B0F] flex items-center justify-between">
+          <div className="flex items-center gap-2 text-[13px] font-medium text-[#EEF0F4]">
             <BarChart3 className="w-4 h-4 text-[#3B82F6]" />
             <span>Depolama ve Maliyet Analizi</span>
             {data && (
-              <span className="font-mono-num text-[11.5px] text-[#7A8090]">
+              <span className="font-mono-num text-[11.5px] text-[#98A0B0]">
                 · {data.bucketName}
               </span>
             )}
           </div>
           <button
             type="button"
+            aria-label="Kapat"
             onClick={closeAnalyticsModal}
-            className="w-6 h-6 rounded hover:bg-[#161923] flex items-center justify-center text-[#7A8090] hover:text-[#ECEEF2] cursor-pointer"
+            className="w-6 h-6 rounded hover:bg-[#1A1F2B] flex items-center justify-center text-[#98A0B0] hover:text-[#EEF0F4] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -43,40 +57,46 @@ export function AnalyticsModal() {
 
         <div className="p-4 space-y-4 max-h-[75vh] overflow-y-auto text-[12px]">
           {isLoading || !data ? (
-            <div className="py-12 text-center text-[#7A8090]">
-              Kova nesneleri taranıyor ve analiz hesaplanıyor...
+            <div className="space-y-4">
+              <div className="grid grid-cols-3 gap-3">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="h-16 rounded-[6px] skeleton-shimmer" />
+                ))}
+              </div>
+              <div className="h-32 rounded-[6px] skeleton-shimmer opacity-80" />
+              <div className="h-36 rounded-[6px] skeleton-shimmer opacity-70" />
             </div>
           ) : (
             <>
               {/* Summary Strip */}
               <div className="grid grid-cols-3 gap-3">
-                <div className="p-3 rounded-[6px] bg-[#13161F] border border-[#1C202B]">
-                  <div className="text-[11px] text-[#7A8090]">Toplam Nesne</div>
-                  <div className="text-[18px] font-semibold font-mono-num text-[#ECEEF2] mt-0.5">
+                <div className="p-3 rounded-[6px] bg-[#141720] border border-[#1D2230]">
+                  <div className="text-[11px] text-[#98A0B0]">Toplam Nesne</div>
+                  <div className="text-[18px] font-semibold font-mono-num text-[#EEF0F4] mt-0.5 tabular-nums">
                     {data.totalObjects.toLocaleString("tr-TR")}
                   </div>
                 </div>
-                <div className="p-3 rounded-[6px] bg-[#13161F] border border-[#1C202B]">
-                  <div className="text-[11px] text-[#7A8090]">Toplam Boyut</div>
-                  <div className="text-[18px] font-semibold font-mono-num text-[#ECEEF2] mt-0.5">
+                <div className="p-3 rounded-[6px] bg-[#141720] border border-[#1D2230]">
+                  <div className="text-[11px] text-[#98A0B0]">Toplam Boyut</div>
+                  <div className="text-[18px] font-semibold font-mono-num text-[#EEF0F4] mt-0.5 tabular-nums">
                     {formatBytes(data.totalBytes)}
                   </div>
                 </div>
-                <div className="p-3 rounded-[6px] bg-[#13161F] border border-[#1C202B]">
-                  <div className="text-[11px] text-[#7A8090]">Tahmini Aylık Maliyet</div>
-                  <div className="text-[18px] font-semibold font-mono-num text-[#3B82F6] mt-0.5">
+                <div className="p-3 rounded-[6px] bg-[#141720] border border-[#1D2230]">
+                  <div className="text-[11px] text-[#98A0B0]">Tahmini Aylık Maliyet</div>
+                  <div className="text-[18px] font-semibold font-mono-num text-[#3B82F6] mt-0.5 tabular-nums">
                     ${totalMonthlyCost.toFixed(4)}
                   </div>
                 </div>
               </div>
 
               {/* Storage Class Table */}
-              <div className="rounded-[6px] border border-[#1C202B] overflow-hidden">
-                <div className="px-3 py-1.5 bg-[#13161F] border-b border-[#1C202B] text-[11px] uppercase tracking-wider text-[#7A8090]">
+              <div className="rounded-[6px] border border-[#1D2230] overflow-hidden">
+                <div className="px-3 py-1.5 bg-[#141720] border-b border-[#1D2230] text-[11px] uppercase tracking-wider text-[#848D9F] font-medium">
                   Storage Class Dağılımı
                 </div>
                 <table className="w-full text-left border-collapse">
-                  <thead className="bg-[#0A0B0E] border-b border-[#1C202B] text-[11px] text-[#7A8090]">
+                  <thead className="bg-[#0A0B0F] border-b border-[#1D2230] text-[11px] text-[#848D9F]">
                     <tr>
                       <th className="px-3 py-1.5">Sınıf</th>
                       <th className="px-2 py-1.5 text-right">Nesne</th>
@@ -86,17 +106,17 @@ export function AnalyticsModal() {
                   </thead>
                   <tbody>
                     {data.byStorageClass.map((sc) => (
-                      <tr key={sc.storageClass} className="border-b border-[#161821]">
-                        <td className="px-3 py-1.5 font-mono-num text-[#ECEEF2]">
+                      <tr key={sc.storageClass} className="border-b border-[#151822]">
+                        <td className="px-3 py-1.5 font-mono-num text-[#EEF0F4]">
                           {sc.storageClass}
                         </td>
-                        <td className="px-2 py-1.5 text-right font-mono-num text-[#9499A6]">
+                        <td className="px-2 py-1.5 text-right font-mono-num text-[#98A0B0] tabular-nums">
                           {sc.objectCount}
                         </td>
-                        <td className="px-2 py-1.5 text-right font-mono-num text-[#9499A6]">
+                        <td className="px-2 py-1.5 text-right font-mono-num text-[#98A0B0] tabular-nums">
                           {formatBytes(sc.totalBytes)}
                         </td>
-                        <td className="px-3 py-1.5 text-right font-mono-num text-[#ECEEF2]">
+                        <td className="px-3 py-1.5 text-right font-mono-num text-[#EEF0F4] tabular-nums">
                           ${sc.estimatedMonthlyUsd.toFixed(4)}
                         </td>
                       </tr>
@@ -106,28 +126,29 @@ export function AnalyticsModal() {
               </div>
 
               {/* Extension Breakdown */}
-              <div className="rounded-[6px] border border-[#1C202B] overflow-hidden">
-                <div className="px-3 py-1.5 bg-[#13161F] border-b border-[#1C202B] text-[11px] uppercase tracking-wider text-[#7A8090]">
+              <div className="rounded-[6px] border border-[#1D2230] overflow-hidden">
+                <div className="px-3 py-1.5 bg-[#141720] border-b border-[#1D2230] text-[11px] uppercase tracking-wider text-[#848D9F] font-medium">
                   Dosya Uzantı Dağılımı
                 </div>
-                <div className="p-3 space-y-2 bg-[#0A0B0E]">
+                <div className="p-3 space-y-2.5 bg-[#0A0B0F]">
                   {data.byExtension.map((ext) => {
-                    const pct =
+                    const sharePct =
                       data.totalBytes > 0
-                        ? Math.max(2, Math.round((ext.totalBytes / data.totalBytes) * 100))
+                        ? Math.round((ext.totalBytes / data.totalBytes) * 100)
                         : 0;
+                    const barPct = data.totalBytes > 0 ? Math.max(2, sharePct) : 0;
                     return (
                       <div key={ext.extension} className="space-y-1">
                         <div className="flex items-center justify-between text-[11.5px] font-mono-num">
-                          <span className="text-[#ECEEF2]">{ext.extension}</span>
-                          <span className="text-[#7A8090]">
-                            {ext.count} dosya · {formatBytes(ext.totalBytes)}
+                          <span className="text-[#EEF0F4]">{ext.extension}</span>
+                          <span className="text-[#98A0B0] tabular-nums">
+                            {ext.count} dosya · {formatBytes(ext.totalBytes)} ({sharePct}%)
                           </span>
                         </div>
-                        <div className="w-full h-1.5 rounded-full bg-[#1C202B] overflow-hidden">
+                        <div className="w-full h-1.5 rounded-full bg-[#1D2230] overflow-hidden">
                           <div
-                            className="h-full bg-[#3B82F6]"
-                            style={{ width: `${pct}%` }}
+                            className="h-full bg-[#3B82F6] transition-all duration-200"
+                            style={{ width: `${barPct}%` }}
                           />
                         </div>
                       </div>

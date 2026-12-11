@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   BarChart3,
@@ -6,6 +6,8 @@ import {
   DatabaseZap,
   File,
   FolderSync,
+  PanelBottom,
+  PanelLeft,
   Plus,
   RefreshCw,
   Search,
@@ -18,6 +20,7 @@ interface PaletteCommand {
   id: string;
   label: string;
   category: string;
+  shortcut?: string;
   icon: typeof Search;
   run: () => void;
 }
@@ -37,67 +40,93 @@ export function CommandPalette() {
   const selectBucket = useNovaStore((s) => s.selectBucket);
   const selectObject = useNovaStore((s) => s.selectObject);
   const navigatePrefix = useNovaStore((s) => s.navigatePrefix);
+  const toggleSidebar = useNovaStore((s) => s.toggleSidebar);
+  const toggleInspector = useNovaStore((s) => s.toggleInspector);
 
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
-    if (open) {
-      setQuery("");
-      setSelectedIndex(0);
-    }
-  }, [open]);
+    if (!open) return;
+    setQuery("");
+    setSelectedIndex(0);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setCommandPaletteOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, setCommandPaletteOpen]);
 
   const commands = useMemo<PaletteCommand[]>(() => {
     const items: PaletteCommand[] = [
       {
         id: "act-account",
         label: "Yeni S3 Hesabı Ekle",
-        category: "Eylem",
+        category: "Eylemler",
         icon: Plus,
         run: () => openAccountModal(null),
       },
       {
         id: "act-duckdb",
         label: "DuckDB SQL Lab'ı Aç",
-        category: "Eylem",
+        category: "Eylemler",
         icon: DatabaseZap,
         run: () => setInspectorTab("duckdb"),
       },
       {
         id: "act-sync",
         label: "Klasör Eşitleme Panelini Aç",
-        category: "Eylem",
+        category: "Eylemler",
         icon: FolderSync,
         run: () => setInspectorTab("sync"),
       },
       {
         id: "act-policy",
         label: "Kova Politikaları & Ayarları",
-        category: "Eylem",
+        category: "Eylemler",
         icon: ShieldCheck,
         run: () => setInspectorTab("bucket-config"),
       },
       {
         id: "act-analytics",
         label: "Depolama ve Maliyet Analizini Hesapla",
-        category: "Eylem",
+        category: "Eylemler",
         icon: BarChart3,
         run: () => void openAnalyticsModal(),
       },
       {
         id: "act-transfers",
         label: "Transfer Kuyruğu, CLI & Wire Log",
-        category: "Eylem",
+        category: "Eylemler",
         icon: Activity,
         run: () => setInspectorTab("transfers"),
       },
       {
         id: "act-refresh",
         label: "Mevcut Nesne Listesini Yenile",
-        category: "Eylem",
+        category: "Eylemler",
         icon: RefreshCw,
         run: () => void refreshObjects(),
+      },
+      {
+        id: "act-sidebar",
+        label: "Kenar Çubuğunu Göster / Gizle",
+        category: "Eylemler",
+        shortcut: "Ctrl+B",
+        icon: PanelLeft,
+        run: () => toggleSidebar(),
+      },
+      {
+        id: "act-inspector",
+        label: "İnceleme Panelini Göster / Gizle",
+        category: "Eylemler",
+        shortcut: "Ctrl+J",
+        icon: PanelBottom,
+        run: () => toggleInspector(),
       },
     ];
 
@@ -105,7 +134,7 @@ export function CommandPalette() {
       items.push({
         id: `acc-${acc.id}`,
         label: `Hesaba Geç: ${acc.name}`,
-        category: "Hesap",
+        category: "Hesaplar",
         icon: Server,
         run: () => void selectAccount(acc.id),
       });
@@ -115,7 +144,7 @@ export function CommandPalette() {
       items.push({
         id: `bkt-${b.name}`,
         label: `Kovaya Git: s3://${b.name}`,
-        category: "Kova",
+        category: "Kovalar",
         icon: Database,
         run: () => void selectBucket(b.name, ""),
       });
@@ -125,7 +154,7 @@ export function CommandPalette() {
       items.push({
         id: `obj-${o.key}`,
         label: o.key,
-        category: o.isFolder ? "Klasör" : "Nesne",
+        category: o.isFolder ? "Klasörler" : "Nesneler",
         icon: File,
         run: () => {
           if (o.isFolder) void navigatePrefix(o.key);
@@ -135,10 +164,10 @@ export function CommandPalette() {
     }
 
     const q = query.trim().toLowerCase();
-    if (!q) return items.slice(0, 20);
+    if (!q) return items.slice(0, 24);
     return items
       .filter((c) => c.label.toLowerCase().includes(q) || c.category.toLowerCase().includes(q))
-      .slice(0, 20);
+      .slice(0, 24);
   }, [
     accounts,
     buckets,
@@ -152,7 +181,13 @@ export function CommandPalette() {
     selectBucket,
     selectObject,
     navigatePrefix,
+    toggleSidebar,
+    toggleInspector,
   ]);
+
+  useEffect(() => {
+    itemRefs.current[selectedIndex]?.scrollIntoView({ block: "nearest" });
+  }, [selectedIndex]);
 
   if (!open) return null;
 
@@ -162,17 +197,31 @@ export function CommandPalette() {
     cmd.run();
   };
 
+  // Group commands by category in appearance order
+  const groups: Array<{ category: string; items: Array<{ cmd: PaletteCommand; idx: number }> }> =
+    [];
+  const groupMap = new Map<string, Array<{ cmd: PaletteCommand; idx: number }>>();
+  commands.forEach((cmd, idx) => {
+    let arr = groupMap.get(cmd.category);
+    if (!arr) {
+      arr = [];
+      groupMap.set(cmd.category, arr);
+      groups.push({ category: cmd.category, items: arr });
+    }
+    arr.push({ cmd, idx });
+  });
+
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/65 flex items-start justify-center pt-[14vh] p-4"
+      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[2px] flex items-start justify-center pt-[14vh] p-4"
       onClick={() => setCommandPaletteOpen(false)}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[540px] rounded-[8px] bg-[#0F1117] border border-[#262B38] shadow-2xl overflow-hidden"
+        className="w-full max-w-[560px] rounded-[8px] bg-[#0E1016] border border-[#2A3142] shadow-2xl overflow-hidden animate-modal-in"
       >
-        <div className="h-11 px-3 border-b border-[#1C202B] flex items-center gap-2.5">
-          <Search className="w-4 h-4 text-[#7A8090]" />
+        <div className="h-11 px-3 border-b border-[#1D2230] flex items-center gap-2.5">
+          <Search className="w-4 h-4 text-[#848D9F]" />
           <input
             type="text"
             autoFocus
@@ -196,39 +245,57 @@ export function CommandPalette() {
               }
             }}
             placeholder="Komut, kova, hesap veya nesne ara..."
-            className="flex-1 bg-transparent text-[13px] text-[#ECEEF2] placeholder:text-[#555B69] outline-none"
+            className="flex-1 bg-transparent text-[13px] text-[#EEF0F4] placeholder:text-[#848D9F] outline-none"
           />
-          <kbd className="text-[10px] font-mono-num text-[#7A8090] px-1.5 py-0.5 rounded bg-[#13161F] border border-[#1C202B]">
+          <kbd className="text-[10px] font-mono-num text-[#98A0B0] px-1.5 py-0.5 rounded bg-[#141720] border border-[#1D2230]">
             ESC
           </kbd>
         </div>
 
-        <div className="max-h-[340px] overflow-y-auto py-1">
-          {commands.map((cmd, idx) => {
-            const Icon = cmd.icon;
-            const active = idx === selectedIndex;
-            return (
-              <button
-                key={cmd.id}
-                type="button"
-                onMouseEnter={() => setSelectedIndex(idx)}
-                onClick={() => execute(cmd)}
-                className={`w-full px-3 py-2 flex items-center justify-between text-left text-[12.5px] cursor-pointer ${
-                  active ? "bg-[#192338] text-[#ECEEF2]" : "text-[#9499A6] hover:bg-[#161923]"
-                }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Icon className={`w-3.5 h-3.5 shrink-0 ${active ? "text-[#3B82F6]" : "text-[#7A8090]"}`} />
-                  <span className="truncate">{cmd.label}</span>
-                </div>
-                <span className="text-[10.5px] font-mono-num text-[#7A8090] shrink-0 ml-2">
-                  {cmd.category}
-                </span>
-              </button>
-            );
-          })}
+        <div className="max-h-[360px] overflow-y-auto py-1.5">
+          {groups.map((grp) => (
+            <div key={grp.category} className="mb-1 last:mb-0">
+              <div className="px-3 py-1 text-[10.5px] font-medium uppercase tracking-wider text-[#848D9F]">
+                {grp.category}
+              </div>
+              {grp.items.map(({ cmd, idx }) => {
+                const Icon = cmd.icon;
+                const active = idx === selectedIndex;
+                return (
+                  <button
+                    key={cmd.id}
+                    ref={(el) => {
+                      itemRefs.current[idx] = el;
+                    }}
+                    type="button"
+                    onMouseEnter={() => setSelectedIndex(idx)}
+                    onClick={() => execute(cmd)}
+                    className={`w-full px-3 py-1.5 flex items-center justify-between text-left text-[12.5px] cursor-pointer transition-colors ${
+                      active
+                        ? "bg-[#18253C] text-[#EEF0F4]"
+                        : "text-[#98A0B0] hover:bg-[#171B26]"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Icon
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          active ? "text-[#3B82F6]" : "text-[#848D9F]"
+                        }`}
+                      />
+                      <span className="truncate">{cmd.label}</span>
+                    </div>
+                    {cmd.shortcut && (
+                      <kbd className="text-[10px] font-mono-num text-[#98A0B0] px-1.5 py-0.5 rounded bg-[#141720] border border-[#2A3142] shrink-0 ml-2">
+                        {cmd.shortcut}
+                      </kbd>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
           {commands.length === 0 && (
-            <div className="py-8 text-center text-[12px] text-[#555B69]">
+            <div className="py-8 text-center text-[12px] text-[#848D9F]">
               Eşleşen komut bulunamadı.
             </div>
           )}

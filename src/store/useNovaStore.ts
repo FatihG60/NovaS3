@@ -84,6 +84,12 @@ interface NovaStoreState {
   previewResult: DataPreviewResult | null;
   isLoadingPreview: boolean;
 
+  // Workspace layout & ergonomics
+  sidebarWidth: number;
+  sidebarCollapsed: boolean;
+  inspectorOpen: boolean;
+  inspectorMaximized: boolean;
+
   // Inspector
   inspectorTab: InspectorTabId;
   inspectorHeight: number;
@@ -129,6 +135,11 @@ interface NovaStoreState {
   dismissToast: (id: string) => void;
 
   setSearchQuery: (q: string) => void;
+  setSidebarWidth: (width: number) => void;
+  toggleSidebar: () => void;
+  toggleInspector: () => void;
+  setInspectorOpen: (open: boolean) => void;
+  toggleInspectorMaximized: () => void;
   setInspectorTab: (tab: InspectorTabId) => void;
   setInspectorHeight: (height: number) => void;
 
@@ -152,12 +163,13 @@ interface NovaStoreState {
   deleteObjects: (keys: string[]) => Promise<void>;
 
   selectObject: (obj: S3ObjectItem | null, toggleMulti?: boolean) => Promise<void>;
+  setSelectedKeys: (keys: string[], primary?: S3ObjectItem | null) => Promise<void>;
   refreshPreview: (key?: string) => Promise<void>;
-  saveTextToS3: (key: string, text: string, contentType?: string) => Promise<void>;
+  saveTextToS3: (key: string, text: string, contentType?: string) => Promise<boolean>;
 
   // Inspector detail loaders & savers
   loadMetadata: () => Promise<void>;
-  saveMetadata: (entries: S3MetadataEntry[]) => Promise<void>;
+  saveMetadata: (entries: S3MetadataEntry[]) => Promise<boolean>;
   changeObjectStorageClass: (keys: string[], storageClass: string) => Promise<void>;
   loadAcl: () => Promise<void>;
   saveAcl: (cannedAcl: string | null, grants: S3AclGrant[]) => Promise<void>;
@@ -165,9 +177,9 @@ interface NovaStoreState {
   restoreVersion: (versionId: string) => Promise<void>;
   deleteVersion: (versionId: string) => Promise<void>;
   loadTags: () => Promise<void>;
-  saveTags: (tags: S3TagEntry[]) => Promise<void>;
+  saveTags: (tags: S3TagEntry[]) => Promise<boolean>;
   loadBucketConfig: () => Promise<void>;
-  saveBucketConfigItem: (config: S3BucketConfig) => Promise<void>;
+  saveBucketConfigItem: (config: S3BucketConfig) => Promise<boolean>;
 
   // Sync
   setSyncLocalFolder: (folder: string) => void;
@@ -214,6 +226,38 @@ GROUP BY Region
 ORDER BY nodes DESC
 LIMIT 200;`;
 
+function readStoredBool(key: string, fallback: boolean): boolean {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (raw === "true") return true;
+    if (raw === "false") return false;
+  } catch {
+    // ignore storage errors
+  }
+  return fallback;
+}
+
+function readStoredNum(key: string, fallback: number, min: number, max: number): number {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (raw !== null) {
+      const parsed = Number.parseInt(raw, 10);
+      if (Number.isFinite(parsed)) return Math.max(min, Math.min(max, parsed));
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return fallback;
+}
+
+function writeStored(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export const useNovaStore = create<NovaStoreState>((set, get) => ({
   accounts: [],
   activeAccountId: "",
@@ -233,8 +277,13 @@ export const useNovaStore = create<NovaStoreState>((set, get) => ({
   previewResult: null,
   isLoadingPreview: false,
 
+  sidebarWidth: readStoredNum("novas3.sidebarWidth", 256, 200, 380),
+  sidebarCollapsed: readStoredBool("novas3.sidebarCollapsed", false),
+  inspectorOpen: readStoredBool("novas3.inspectorOpen", true),
+  inspectorMaximized: false,
+
   inspectorTab: "preview",
-  inspectorHeight: 330,
+  inspectorHeight: readStoredNum("novas3.inspectorHeight", 330, 180, 620),
   objectMetadata: [],
   objectAcl: [],
   objectVersions: [],
@@ -289,8 +338,39 @@ export const useNovaStore = create<NovaStoreState>((set, get) => ({
 
   setSearchQuery: (searchQuery) => set({ searchQuery }),
 
+  setSidebarWidth: (width) => {
+    const clamped = Math.max(200, Math.min(380, Math.round(width)));
+    writeStored("novas3.sidebarWidth", String(clamped));
+    set({ sidebarWidth: clamped });
+  },
+
+  toggleSidebar: () => {
+    const next = !get().sidebarCollapsed;
+    writeStored("novas3.sidebarCollapsed", String(next));
+    set({ sidebarCollapsed: next });
+  },
+
+  toggleInspector: () => {
+    const next = !get().inspectorOpen;
+    writeStored("novas3.inspectorOpen", String(next));
+    set({ inspectorOpen: next, inspectorMaximized: next ? get().inspectorMaximized : false });
+  },
+
+  setInspectorOpen: (open) => {
+    writeStored("novas3.inspectorOpen", String(open));
+    set({ inspectorOpen: open, inspectorMaximized: open ? get().inspectorMaximized : false });
+  },
+
+  toggleInspectorMaximized: () => {
+    set((s) => ({
+      inspectorOpen: true,
+      inspectorMaximized: !s.inspectorMaximized,
+    }));
+  },
+
   setInspectorTab: (inspectorTab) => {
-    set({ inspectorTab });
+    writeStored("novas3.inspectorOpen", "true");
+    set({ inspectorTab, inspectorOpen: true });
     const state = get();
     if (inspectorTab === "headers") void state.loadMetadata();
     else if (inspectorTab === "acl") void state.loadAcl();
@@ -301,7 +381,8 @@ export const useNovaStore = create<NovaStoreState>((set, get) => ({
   },
 
   setInspectorHeight: (height) => {
-    const clamped = Math.max(180, Math.min(620, height));
+    const clamped = Math.max(180, Math.min(620, Math.round(height)));
+    writeStored("novas3.inspectorHeight", String(clamped));
     set({ inspectorHeight: clamped });
   },
 
@@ -581,6 +662,40 @@ export const useNovaStore = create<NovaStoreState>((set, get) => ({
     else if (tab === "tags") void get().loadTags();
   },
 
+  setSelectedKeys: async (keys, primary = null) => {
+    const { objects, selectedObject } = get();
+    const resolvedPrimary =
+      primary !== undefined && primary !== null
+        ? primary
+        : keys.length > 0
+          ? objects.find((o) => o.key === keys[keys.length - 1]) ?? null
+          : null;
+    const prevKey = selectedObject?.key ?? null;
+    set({ selectedKeys: keys, selectedObject: resolvedPrimary });
+
+    if (!resolvedPrimary || resolvedPrimary.isFolder) {
+      if (!resolvedPrimary || resolvedPrimary.isFolder) {
+        set({
+          previewResult: null,
+          objectMetadata: [],
+          objectAcl: [],
+          objectVersions: [],
+          objectTags: [],
+        });
+      }
+      return;
+    }
+
+    if (resolvedPrimary.key !== prevKey) {
+      await get().refreshPreview(resolvedPrimary.key);
+      const tab = get().inspectorTab;
+      if (tab === "headers") void get().loadMetadata();
+      else if (tab === "acl") void get().loadAcl();
+      else if (tab === "versions") void get().loadVersions();
+      else if (tab === "tags") void get().loadTags();
+    }
+  },
+
   refreshPreview: async (key) => {
     const { activeAccountId, activeBucket, selectedObject } = get();
     const targetKey = key ?? selectedObject?.key;
@@ -598,15 +713,17 @@ export const useNovaStore = create<NovaStoreState>((set, get) => ({
 
   saveTextToS3: async (key, text, contentType = "text/plain") => {
     const { activeAccountId, activeBucket } = get();
-    if (!activeAccountId || !activeBucket) return;
+    if (!activeAccountId || !activeBucket) return false;
     try {
       const bytes = new TextEncoder().encode(text);
       await api.saveObjectBytes(activeAccountId, activeBucket, key, bytes, contentType);
       await get().refreshPreview(key);
       await get().refreshObjects();
       get().pushToast(`S3'e kaydedildi: ${key}`, "success");
+      return true;
     } catch (err) {
       get().pushToast(`Kaydetme hatası: ${String(err)}`, "error");
+      return false;
     }
   },
 
@@ -625,13 +742,15 @@ export const useNovaStore = create<NovaStoreState>((set, get) => ({
 
   saveMetadata: async (entries) => {
     const { activeAccountId, activeBucket, selectedObject } = get();
-    if (!activeAccountId || !activeBucket || !selectedObject) return;
+    if (!activeAccountId || !activeBucket || !selectedObject) return false;
     try {
       await api.updateObjectMetadata(activeAccountId, activeBucket, selectedObject.key, entries);
       set({ objectMetadata: entries });
       get().pushToast("HTTP başlıkları güncellendi", "success");
+      return true;
     } catch (err) {
       get().pushToast(`Başlık güncelleme hatası: ${String(err)}`, "error");
+      return false;
     }
   },
 
@@ -729,13 +848,15 @@ export const useNovaStore = create<NovaStoreState>((set, get) => ({
 
   saveTags: async (tags) => {
     const { activeAccountId, activeBucket, selectedObject } = get();
-    if (!activeAccountId || !activeBucket || !selectedObject) return;
+    if (!activeAccountId || !activeBucket || !selectedObject) return false;
     try {
       await api.putObjectTags(activeAccountId, activeBucket, selectedObject.key, tags);
       set({ objectTags: tags });
       get().pushToast("Etiketler kaydedildi", "success");
+      return true;
     } catch (err) {
       get().pushToast(`Etiket hatası: ${String(err)}`, "error");
+      return false;
     }
   },
 
@@ -754,13 +875,15 @@ export const useNovaStore = create<NovaStoreState>((set, get) => ({
 
   saveBucketConfigItem: async (config) => {
     const { activeAccountId, activeBucket } = get();
-    if (!activeAccountId || !activeBucket) return;
+    if (!activeAccountId || !activeBucket) return false;
     try {
       await api.saveBucketConfig(activeAccountId, activeBucket, config);
       set({ bucketConfig: config });
       get().pushToast(`Kova yapılandırması kaydedildi: ${activeBucket}`, "success");
+      return true;
     } catch (err) {
       get().pushToast(`Kova yapılandırma hatası: ${String(err)}`, "error");
+      return false;
     }
   },
 
@@ -798,6 +921,7 @@ export const useNovaStore = create<NovaStoreState>((set, get) => ({
       set((s) => ({
         transfers: [...tasks, ...s.transfers],
         inspectorTab: "transfers",
+        inspectorOpen: true,
       }));
       get().pushToast(`${tasks.length} eşitleme transferi kuyruğa eklendi`, "success");
     } catch (err) {
@@ -832,7 +956,8 @@ export const useNovaStore = create<NovaStoreState>((set, get) => ({
         ? "read_json_auto"
         : "read_parquet";
     const sql = `SELECT *\nFROM ${readerFn}('s3://${activeBucket}/${obj.key}')\nLIMIT 200;`;
-    set({ duckdbSql: sql, inspectorTab: "duckdb" });
+    writeStored("novas3.inspectorOpen", "true");
+    set({ duckdbSql: sql, inspectorTab: "duckdb", inspectorOpen: true });
     void get().runDuckDbSql(sql);
   },
 
@@ -846,7 +971,8 @@ export const useNovaStore = create<NovaStoreState>((set, get) => ({
         const task = await api.enqueueUpload(activeAccountId, activeBucket, key, localPath, csePassword);
         get().applyTransferUpdate(task);
       }
-      set({ inspectorTab: "transfers" });
+      writeStored("novas3.inspectorOpen", "true");
+      set({ inspectorTab: "transfers", inspectorOpen: true });
       get().pushToast(`${paths.length} dosya transfer kuyruğuna eklendi`, "success");
     } catch (err) {
       get().pushToast(`Yükleme hatası: ${String(err)}`, "error");
@@ -859,7 +985,8 @@ export const useNovaStore = create<NovaStoreState>((set, get) => ({
     try {
       const task = await api.enqueueDownload(activeAccountId, activeBucket, key, localPath, csePassword);
       get().applyTransferUpdate(task);
-      set({ inspectorTab: "transfers" });
+      writeStored("novas3.inspectorOpen", "true");
+      set({ inspectorTab: "transfers", inspectorOpen: true });
       get().pushToast(`İndirme başlatıldı: ${key}`, "info");
     } catch (err) {
       get().pushToast(`İndirme hatası: ${String(err)}`, "error");

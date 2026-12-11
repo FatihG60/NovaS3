@@ -3,17 +3,17 @@
 @layer base {
   :root {
     color-scheme: dark;
-    --bg-canvas: #0a0b0e;
-    --bg-sidebar: #0f1117;
-    --bg-elevated: #13161f;
-    --bg-control: #161922;
-    --bg-hover: #161923;
-    --bg-selected: #192338;
-    --border-subtle: #1c202b;
-    --border-control: #262b38;
-    --text-primary: #eceef2;
-    --text-secondary: #7a8090;
-    --text-muted: #555b69;
+    --bg-canvas: #0a0b0f;
+    --bg-sidebar: #0e1016;
+    --bg-elevated: #141720;
+    --bg-control: #171b26;
+    --bg-hover: #1a1f2b;
+    --bg-selected: #18253c;
+    --border-subtle: #1d2230;
+    --border-control: #2a3142;
+    --text-primary: #eef0f4;
+    --text-secondary: #98a0b0;
+    --text-muted: #848d9f;
     --accent-primary: #3b82f6;
     --accent-hover: #2563eb;
   }
@@ -69,12 +69,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1c202b;
+  background: #222736;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #2c3244;
+  background: #333b52;
 }
 
 ::-webkit-scrollbar-corner {
@@ -86,6 +86,88 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 1px solid #3b82f6;
+  outline: 1.5px solid #3b82f6;
   outline-offset: -1px;
+}
+
+/* Purposeful Operate-Mode motion & utility surfaces */
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-modal-in {
+  animation: modalIn 150ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes popoverIn {
+  from {
+    transform: translateY(-2px) scale(0.985);
+  }
+  to {
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-popover-in {
+  animation: popoverIn 90ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-toast-in {
+  animation: toastIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #141720 25%, #1e2433 50%, #141720 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.checkerboard-bg {
+  background-color: #0e1016;
+  background-image:
+    linear-gradient(45deg, #161a24 25%, transparent 25%),
+    linear-gradient(-45deg, #161a24 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #161a24 75%),
+    linear-gradient(-45deg, transparent 75%, #161a24 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+}
+
+body.resizing-col,
+body.resizing-col * {
+  user-select: none !important;
+  cursor: col-resize !important;
+}
+
+body.resizing-row,
+body.resizing-row * {
+  user-select: none !important;
+  cursor: ns-resize !important;
 }

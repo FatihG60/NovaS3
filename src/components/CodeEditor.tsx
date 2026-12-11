@@ -47,6 +47,27 @@ function ensureMonacoConfigured() {
     },
   };
 
+  monaco.editor.defineTheme("novas3-dark", {
+    base: "vs-dark",
+    inherit: true,
+    rules: [
+      { token: "comment", foreground: "7E889B", fontStyle: "italic" },
+      { token: "keyword", foreground: "60A5FA" },
+      { token: "string", foreground: "93C5FD" },
+      { token: "number", foreground: "CBD5E1" },
+    ],
+    colors: {
+      "editor.background": "#0A0B0F",
+      "editor.foreground": "#EEF0F4",
+      "editorLineNumber.foreground": "#788194",
+      "editorLineNumber.activeForeground": "#98A0B0",
+      "editor.lineHighlightBackground": "#141720",
+      "editor.selectionBackground": "#18253C",
+      "editorCursor.foreground": "#3B82F6",
+      "editorGutter.background": "#0A0B0F",
+    },
+  });
+
   loader.config({ monaco });
 }
 
@@ -71,61 +92,68 @@ export function CodeEditor({
   onCtrlEnter,
   minimap = false,
 }: CodeEditorProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const ctrlEnterRef = useRef(onCtrlEnter);
 
   useEffect(() => {
     ctrlEnterRef.current = onCtrlEnter;
   }, [onCtrlEnter]);
 
-  const handleMount: OnMount = (editor, monacoApi) => {
-    monacoApi.editor.defineTheme("novas3-dark", {
-      base: "vs-dark",
-      inherit: true,
-      rules: [
-        { token: "comment", foreground: "5E6475", fontStyle: "italic" },
-        { token: "keyword", foreground: "60A5FA" },
-        { token: "string", foreground: "93C5FD" },
-        { token: "number", foreground: "CBD5E1" },
-      ],
-      colors: {
-        "editor.background": "#0A0B0E",
-        "editor.foreground": "#ECEEF2",
-        "editorLineNumber.foreground": "#4B505E",
-        "editorLineNumber.activeForeground": "#9499A6",
-        "editor.lineHighlightBackground": "#13161F",
-        "editor.selectionBackground": "#192338",
-        "editorCursor.foreground": "#3B82F6",
-        "editorGutter.background": "#0A0B0E",
-      },
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const ro = new ResizeObserver(() => {
+      editorRef.current?.layout();
     });
+    ro.observe(container);
+    return () => {
+      ro.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      editorRef.current?.layout();
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [value, language]);
+
+  const handleMount: OnMount = (editor, monacoApi) => {
+    editorRef.current = editor;
     monacoApi.editor.setTheme("novas3-dark");
 
     editor.addCommand(monacoApi.KeyMod.CtrlCmd | monacoApi.KeyCode.Enter, () => {
       ctrlEnterRef.current?.();
     });
+
+    window.requestAnimationFrame(() => editor.layout());
+    window.setTimeout(() => editor.layout(), 60);
   };
 
   return (
-    <Editor
-      height={height}
-      language={language}
-      value={value}
-      theme="vs-dark"
-      onMount={handleMount}
-      onChange={(v) => onChange?.(v ?? "")}
-      options={{
-        readOnly,
-        minimap: { enabled: minimap },
-        fontSize: 12,
-        fontFamily: "'JetBrains Mono', 'Cascadia Mono', 'Consolas', monospace",
-        lineNumbersMinChars: 3,
-        scrollBeyondLastLine: false,
-        automaticLayout: true,
-        padding: { top: 8, bottom: 8 },
-        renderLineHighlight: "line",
-        wordWrap: "on",
-        tabSize: 2,
-      }}
-    />
+    <div ref={containerRef} className="w-full h-full min-h-0 min-w-0 relative">
+      <Editor
+        height={height}
+        language={language}
+        value={value}
+        theme="novas3-dark"
+        onMount={handleMount}
+        onChange={(v) => onChange?.(v ?? "")}
+        options={{
+          readOnly,
+          minimap: { enabled: minimap },
+          fontSize: 12,
+          fontFamily: "'JetBrains Mono', 'Cascadia Mono', 'Consolas', monospace",
+          lineNumbersMinChars: 3,
+          scrollBeyondLastLine: false,
+          automaticLayout: true,
+          padding: { top: 8, bottom: 8 },
+          renderLineHighlight: "line",
+          wordWrap: "on",
+          tabSize: 2,
+        }}
+      />
+    </div>
   );
 }

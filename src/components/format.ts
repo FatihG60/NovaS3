@@ -62,11 +62,11 @@ export function getStorageClassBadgeStyle(sc: string): string {
   switch (sc) {
     case "GLACIER":
     case "DEEP_ARCHIVE":
-      return "bg-[#161922] text-[#9499A6] border-[#262B38]";
+      return "bg-[#141720] text-[#98A0B0] border-[#2A3142]";
     case "STANDARD_IA":
     case "ONEZONE_IA":
-      return "bg-[#161922] text-[#A1A6B3] border-[#262B38]";
+      return "bg-[#141720] text-[#B0B7C5] border-[#2A3142]";
     default:
-      return "bg-[#13161F] text-[#7A8090] border-[#1C202B]";
+      return "bg-[#141720] text-[#98A0B0] border-[#1D2230]";
   }
 }

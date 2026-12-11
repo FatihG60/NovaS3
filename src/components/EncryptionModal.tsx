@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Lock, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Eye, EyeOff, Lock, X } from "lucide-react";
 import { saveFileDialog } from "../api/tauri";
 import { useNovaStore } from "../store/useNovaStore";
 
@@ -11,9 +11,26 @@ export function EncryptionModal() {
 
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (!open) return;
+    setError("");
+    setShowPassword(false);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        closeEncryptionModal();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, closeEncryptionModal]);
+
   if (!open) return null;
+
+  const passwordsMatch = mode === "upload" && password.length > 0 && password === confirm;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,15 +61,15 @@ export function EncryptionModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4"
       onClick={closeEncryptionModal}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[420px] rounded-[8px] bg-[#0F1117] border border-[#262B38] shadow-2xl overflow-hidden"
+        className="w-full max-w-[420px] rounded-[8px] bg-[#0E1016] border border-[#2A3142] shadow-2xl overflow-hidden animate-modal-in"
       >
-        <div className="h-10 px-4 border-b border-[#1C202B] bg-[#0A0B0E] flex items-center justify-between">
-          <div className="flex items-center gap-2 text-[13px] font-medium text-[#ECEEF2]">
+        <div className="h-10 px-4 border-b border-[#1D2230] bg-[#0A0B0F] flex items-center justify-between">
+          <div className="flex items-center gap-2 text-[13px] font-medium text-[#EEF0F4]">
             <Lock className="w-4 h-4 text-[#3B82F6]" />
             <span>
               {mode === "upload"
@@ -62,44 +79,67 @@ export function EncryptionModal() {
           </div>
           <button
             type="button"
+            aria-label="Kapat"
             onClick={closeEncryptionModal}
-            className="w-6 h-6 rounded hover:bg-[#161923] flex items-center justify-center text-[#7A8090] hover:text-[#ECEEF2] cursor-pointer"
+            className="w-6 h-6 rounded hover:bg-[#1A1F2B] flex items-center justify-center text-[#98A0B0] hover:text-[#EEF0F4] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="p-4 space-y-3 text-[12px]">
-          <div className="p-2.5 rounded-[5px] bg-[#13161F] border border-[#1C202B] text-[11.5px] text-[#9499A6]">
+          <div className="p-2.5 rounded-[5px] bg-[#141720] border border-[#1D2230] text-[11.5px] text-[#98A0B0]">
             {mode === "upload" ? (
               <span>
-                <strong className="text-[#ECEEF2]">{localPaths.length} dosya</strong> 64 KiB
+                <strong className="text-[#EEF0F4]">{localPaths.length} dosya</strong> 64 KiB
                 bloklar halinde Argon2id + AES-256-GCM (NS3G v2) ile şifrelenerek yüklenecek.
               </span>
             ) : (
-              <span className="font-mono-num break-all text-[#ECEEF2]">{targetKey}</span>
+              <span className="font-mono-num break-all text-[#EEF0F4]">{targetKey}</span>
             )}
           </div>
 
           <div>
-            <label className="block text-[11px] text-[#7A8090] mb-1">Şifreleme Parolası</label>
-            <input
-              type="password"
-              autoFocus
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full h-8 px-2.5 rounded-[5px] bg-[#0A0B0E] border border-[#262B38] text-[#ECEEF2]"
-            />
+            <label className="block text-[11px] text-[#98A0B0] mb-1">Şifreleme Parolası</label>
+            <div className="relative">
+              <input
+                type={showPassword ? "text" : "password"}
+                autoFocus
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full h-8 pl-2.5 pr-8 rounded-[5px] bg-[#0A0B0F] border border-[#2A3142] text-[#EEF0F4]"
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? "Parolayı Gizle" : "Parolayı Göster"}
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#98A0B0] hover:text-[#EEF0F4] cursor-pointer"
+              >
+                {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              </button>
+            </div>
           </div>
 
           {mode === "upload" && (
             <div>
-              <label className="block text-[11px] text-[#7A8090] mb-1">Parolayı Onayla</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-[11px] text-[#98A0B0]">Parolayı Onayla</label>
+                {confirm.length > 0 && (
+                  <span
+                    className={`inline-flex items-center gap-1 text-[10.5px] ${
+                      passwordsMatch ? "text-[#86EFAC]" : "text-[#FCA5A5]"
+                    }`}
+                  >
+                    {passwordsMatch && <Check className="w-3 h-3" />}
+                    <span>{passwordsMatch ? "Eşleşiyor" : "Eşleşmiyor"}</span>
+                  </span>
+                )}
+              </div>
               <input
-                type="password"
+                type={showPassword ? "text" : "password"}
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
-                className="w-full h-8 px-2.5 rounded-[5px] bg-[#0A0B0E] border border-[#262B38] text-[#ECEEF2]"
+                className="w-full h-8 px-2.5 rounded-[5px] bg-[#0A0B0F] border border-[#2A3142] text-[#EEF0F4]"
               />
             </div>
           )}
@@ -110,7 +150,7 @@ export function EncryptionModal() {
             <button
               type="button"
               onClick={closeEncryptionModal}
-              className="h-8 px-3 rounded-[5px] bg-[#13161F] hover:bg-[#161923] border border-[#262B38] text-[#9499A6] cursor-pointer"
+              className="h-8 px-3 rounded-[5px] bg-[#141720] hover:bg-[#1A1F2B] border border-[#2A3142] text-[#98A0B0] hover:text-[#EEF0F4] cursor-pointer"
             >
               Vazgeç
             </button>
