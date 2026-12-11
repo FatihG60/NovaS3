@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="LibUnwindRuntime" Guid="a4b9e1f2-6c37-4d8a-9e52-71c8b3f04d29" Win64="yes">
+        <File Id="NovaS3LibUnwindDll" Source="$(sys.SOURCEFILEDIR)runtime\libunwind.dll" Name="libunwind.dll" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Wix>

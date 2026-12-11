@@ -1,0 +1,14 @@
+{
+  "bundle": {
+    "windows": {
+      "wix": {
+        "fragmentPaths": [
+          "windows/libunwind.wxs"
+        ],
+        "componentRefs": [
+          "LibUnwindRuntime"
+        ]
+      }
+    }
+  }
+}

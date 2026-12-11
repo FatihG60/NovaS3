@@ -6,3 +6,4 @@ src-tauri/gen/
 *.log
 
 release/
+src-tauri/windows/runtime/

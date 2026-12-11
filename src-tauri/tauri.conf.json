@@ -29,15 +29,35 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["msi", "nsis"],
+    "publisher": "NovaCloud Labs",
+    "shortDescription": "NovaS3 v3 — Rust + Tauri v2 + DuckDB S3 Object Storage & Data Lake Workstation",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
-      "icons/icon.ico"
+      "icons/icon.ico",
+      "icons/icon.png"
     ],
     "resources": [
       "resources/*"
-    ]
+    ],
+    "windows": {
+      "allowDowngrades": true,
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["Turkish", "English"],
+        "displayLanguageSelector": true,
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "windows/nsis-hooks.nsh",
+        "compression": "lzma"
+      },
+      "wix": {
+        "language": "tr-TR"
+      }
+    }
   }
 }
